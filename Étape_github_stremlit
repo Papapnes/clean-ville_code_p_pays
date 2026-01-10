@@ -1,0 +1,97 @@
+========================================================
+GUIDE – Créer & Déployer l’application Streamlit via GitHub
+Fichier principal / le script / pipeline qu'on a crée sur google coolab / python : app_clean_geo_canada.py
+========================================================
+
+0) Pour rend le fichier .py c est le fichier qu'on a deployé dnas google colab / on peux sauvgarder le pipeline sur google colab avec l'extension .py ou 
+utiliser le visuel studio code
+------------------------------------
+
+
+1) CRÉER l'application
+---------------------------
+A. Aller sur GitHub → New repository
+B. Nom : clean-geo-canada-app
+C. Cocher : Add a README (optionnel si déjà en local)
+D. Create repository
+
+IMPORTANT :
+- Le repo doit contenir à la racine :
+  app_clean_geo_canada.py (le fichier qu'on crée dans l.etape precedente)  + requirements.txt (vous trouvez comment crée dans les etaps suivante)
+
+
+2) STRUCTURE DU DOSSIER (IMPORTANT)
+-----------------------------------
+Créer un dossier dans un emplacement ou vous stocker vos datas exp:
+clean-geo-canada-app/
+
+À l’intérieur, mettre :
+- app_clean_geo_canada.py (fichier initial de pipeline)       (le script Streamlit)
+- requirements.txt   ( a nous de le crée avec visuel studio code et le mettre dans le dossier de stockage de l'application)           (dépendances)
+- README.md   ( a nous de le crée dans github avec seulement allez dans l'application et mettre ajouter un nouveau fichier)                   (présentation)
+- 00_ETAPES_GITHUB_STREAMLIT.txt (ce guide)
+
+Structure attendue :
+clean-geo-canada-app/
+├── app_clean_geo_canada.py
+├── requirements.txt
+├── README.md
+└── 00_ETAPES_GITHUB_STREAMLIT.txt
+
+
+3) CRÉER requirements.txt
+-------------------------
+Créer un fichier : requirements.txt
+Contenu recommandé :
+
+streamlit
+pandas
+openpyxl
+xlsxwriter
+
+NOTE :
+- openpyxl = lecture Excel
+- xlsxwriter = export Excel
+
+4) il faut allez dans repository est upload les fichier qui ce trouve dans le dossier qui etait crée dans l'ordinateur
+
+
+5) CRÉER README.md
+
+exemple : 
+# Clean Geo Canada – Streamlit App
+
+Application Streamlit pour nettoyer et normaliser les champs géographiques canadiens :
+- Ville  
+- Région / Province  
+- Code postal  
+- Pays  
+
+Formats supportés : CSV, XLSX
+---
+## 🚀 Fonctionnalités
+- Normalisation des villes (accents, traits d’union, règles personnalisées)
+- Conversion des provinces en codes (QC, ON, BC, etc.)
+- Inférence de la province à partir de la ville (Canada seulement)
+- Normalisation des codes postaux (A1A 1A1)
+- Nettoyage du champ Pays
+- Téléchargement CSV et Excel
+
+---
+
+## ▶️ Lancer l’application localement
+
+```bash
+pip install -r requirements.txt
+streamlit run app_clean_geo_canada.py
+
+
+6) Dans cette etape on allez connecter au lien suivant de streamlit
+https://share.streamlit.io/
+crée un new application, remplir les bon info sur les champs
+une fois terminer on trouve une petit fleshe a doit on haut on va cliquer la dessus elle va nous donnez un racourcci dans le bureau 
+on peu le renomer comme on veux 
+
+FIN DU GUIDE
+========================================================
+
