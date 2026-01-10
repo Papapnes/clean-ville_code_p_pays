@@ -29,7 +29,7 @@ footer, #MainMenu {visibility:hidden;}
 """, unsafe_allow_html=True)
 
 st.markdown("""
-<h1>🧹 Nettoyage Geo (Canada)</h1>
+<h1>🧹 Abdel_API_Nettoyage (Canada)</h1>
 <p style="color:#6b7280;margin-top:-6px;">
 Importez un CSV/XLSX, nettoyez <b>Ville</b>, <b>Région/Province</b>, <b>Code postal</b>, <b>Pays</b>, puis téléchargez.
 </p>
@@ -351,3 +351,4 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
             file_name="cleaned_geo_canada.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+
