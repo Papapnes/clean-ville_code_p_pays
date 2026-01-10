@@ -1,5 +1,5 @@
 # app_clean_geo_canada.py
-# Streamlit app — Nettoyage: Ville / Région-Province / Code postal / Pays
+# Streamlit app — Nettoyage: Ville / Région-Province / Code postal / Pays + Statistiques
 
 import re
 import unicodedata
@@ -29,7 +29,7 @@ footer, #MainMenu {visibility:hidden;}
 """, unsafe_allow_html=True)
 
 st.markdown("""
-<h1>🧹 Abdel_API_Nettoyage (Canada)</h1>
+<h1>🧹 Abdel_Clean Data SPCA V2 </h1>
 <p style="color:#6b7280;margin-top:-6px;">
 Importez un CSV/XLSX, nettoyez <b>Ville</b>, <b>Région/Province</b>, <b>Code postal</b>, <b>Pays</b>, puis téléchargez.
 </p>
@@ -182,7 +182,6 @@ def clean_city_name(city_name):
         return city_name
 
     cleaned_name = city_name.title()
-
     # enlever ponctuation demandée: ", ; . :"
     cleaned_name = re.sub(r'[,;.:#]', '', cleaned_name)
     cleaned_name = re.sub(r'\s+', ' ', cleaned_name).strip()
@@ -191,17 +190,18 @@ def clean_city_name(city_name):
         'Chateauguay': 'Châteauguay',
         'Dollard Des Ormeaux': 'Dollard-Des-Ormeaux',
         'Quebec': 'Québec',
-        'St Leonard': 'Saint-Léonard',
-        'St': 'Saint',
-        'Ste': 'Sainte',
-        'Cote Saint-Luc': 'Côte Saint-Luc',
-        'Montreal-Ouest': 'Montréal-Ouest',
-        'Montreal Ouest': 'Montréal-Ouest',
         'Rosemere': 'Rosemère',
         'La Salle': 'Lasalle',
         'Montreal': 'Montréal',
+        'Montreal-Ouest': 'Montréal-Ouest',
+        'Montreal Ouest': 'Montréal-Ouest',
+        'Cote Saint-Luc': 'Côte Saint-Luc',
         'Cote Saint Luc': 'Côte Saint-Luc',
-        'Saint LeonarD': 'Saint-Léonard',
+        'Saint Leonard': 'Saint-Léonard',
+        'St Leonard': 'Saint-Léonard',
+        'St. Leonard': 'Saint-Léonard',
+        'St': 'Saint',
+        'Ste': 'Sainte',
     }
 
     if cleaned_name in normalization_rules:
@@ -267,6 +267,7 @@ def apply_full_cleaning_pipeline(df, col_ville, col_prov, col_cp, col_pays):
 
     out['Ville_cleaned'] = out[col_ville].apply(clean_city_name)
     out['Pays_corrige'] = out[col_pays].apply(clean_pays)
+
     out['Region_Province_corrigee'] = out[col_prov].apply(clean_province_code)
     out['Region_Province_corrigee'] = out.apply(
         lambda row: enhance_province_code(
@@ -277,17 +278,21 @@ def apply_full_cleaning_pipeline(df, col_ville, col_prov, col_cp, col_pays):
         ),
         axis=1
     )
+
     out['Code_postal_corrigee'] = out[col_cp].apply(clean_code_postal)
 
     return out
 
-# stat
+
+# ----------------------------
+# Stats
+# ----------------------------
 def compute_stats(before: pd.Series, after: pd.Series) -> dict:
     """
-    Statistiques simples avant/après.
-    - modified: nb de lignes où la valeur change (en comparant en string trim)
+    Statistiques avant/après.
+    - modified: nb de lignes où la valeur change (string trim)
     - pct_modified: % modifié
-    - null_before / null_after: nb de valeurs vides
+    - null_before / null_after: nb de valeurs vides (NaN ou "")
     """
     b = before.fillna("").astype(str).str.strip()
     a = after.fillna("").astype(str).str.strip()
@@ -296,21 +301,17 @@ def compute_stats(before: pd.Series, after: pd.Series) -> dict:
     total = len(before)
     pct = (modified / total * 100) if total else 0.0
 
-    null_before = before.isna().sum() + (before.fillna("").astype(str).str.strip().eq("")).sum()
-    null_after  = after.isna().sum()  + (after.fillna("").astype(str).str.strip().eq("")).sum()
-
-    # éviter double comptage des vides (NaN + "")
-    # on recalcule proprement: vide = NaN OU string vide
     null_before = before.apply(lambda x: pd.isna(x) or str(x).strip() == "").sum()
     null_after  = after.apply(lambda x: pd.isna(x) or str(x).strip() == "").sum()
 
     return {
-        "total": total,
+        "total": int(total),
         "modified": int(modified),
         "pct_modified": float(pct),
         "null_before": int(null_before),
         "null_after": int(null_after),
     }
+
 
 # ----------------------------
 # App flow
@@ -349,7 +350,54 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
 
     st.success("Terminé ✅")
 
-    st.subheader("3) Vérification (avant / après)")
+    # ----------------------------
+    # STATISTIQUES DE CORRECTION
+    # ----------------------------
+    st.subheader("📊 Statistiques de correction")
+
+    stats_ville = compute_stats(df[col_ville], df_clean["Ville_cleaned"])
+    stats_prov  = compute_stats(df[col_prov],  df_clean["Region_Province_corrigee"])
+    stats_cp    = compute_stats(df[col_cp],    df_clean["Code_postal_corrigee"])
+    stats_pays  = compute_stats(df[col_pays],  df_clean["Pays_corrige"])
+
+    # Province inférée (Canada seulement): province nettoyée était vide mais après a une valeur
+    prov_clean_before = df[col_prov].apply(clean_province_code)
+    pays_corr = df_clean["Pays_corrige"].fillna("").astype(str).str.strip()
+    inferred_mask = (
+        prov_clean_before.fillna("").eq("") &
+        df_clean["Region_Province_corrigee"].fillna("").ne("") &
+        pays_corr.eq("Canada")
+    )
+    inferred_count = int(inferred_mask.sum())
+
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
+        st.metric("Ville modifiées", f'{stats_ville["modified"]:,}', delta=f'{stats_ville["pct_modified"]:.1f}%')
+    with m2:
+        st.metric("Province modifiées", f'{stats_prov["modified"]:,}', delta=f'{stats_prov["pct_modified"]:.1f}%')
+    with m3:
+        st.metric("Code postal modifiés", f'{stats_cp["modified"]:,}', delta=f'{stats_cp["pct_modified"]:.1f}%')
+    with m4:
+        st.metric("Pays modifiés", f'{stats_pays["modified"]:,}', delta=f'{stats_pays["pct_modified"]:.1f}%')
+
+    st.caption(f"Province inférées depuis la ville (Canada seulement) : **{inferred_count:,}**")
+
+    stats_table = pd.DataFrame([
+        {"Champ": "Ville", "Total": stats_ville["total"], "Modifiées": stats_ville["modified"], "%": round(stats_ville["pct_modified"], 1),
+         "Vides avant": stats_ville["null_before"], "Vides après": stats_ville["null_after"]},
+        {"Champ": "Région/Province", "Total": stats_prov["total"], "Modifiées": stats_prov["modified"], "%": round(stats_prov["pct_modified"], 1),
+         "Vides avant": stats_prov["null_before"], "Vides après": stats_prov["null_after"]},
+        {"Champ": "Code postal", "Total": stats_cp["total"], "Modifiées": stats_cp["modified"], "%": round(stats_cp["pct_modified"], 1),
+         "Vides avant": stats_cp["null_before"], "Vides après": stats_cp["null_after"]},
+        {"Champ": "Pays", "Total": stats_pays["total"], "Modifiées": stats_pays["modified"], "%": round(stats_pays["pct_modified"], 1),
+         "Vides avant": stats_pays["null_before"], "Vides après": stats_pays["null_after"]},
+    ])
+    st.dataframe(stats_table, use_container_width=True)
+
+    # ----------------------------
+    # Aperçu avant / après
+    # ----------------------------
+    st.subheader("🔎 Vérification (avant / après)")
     preview_cols = [
         col_ville, "Ville_cleaned",
         col_prov, "Region_Province_corrigee",
@@ -359,7 +407,10 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
     preview_cols = [c for c in preview_cols if c in df_clean.columns]
     st.dataframe(df_clean[preview_cols].head(50), use_container_width=True)
 
-    st.subheader("4) Télécharger")
+    # ----------------------------
+    # Télécharger
+    # ----------------------------
+    st.subheader("⬇️ Télécharger")
     d1, d2 = st.columns(2)
 
     with d1:
@@ -381,5 +432,3 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
             file_name="cleaned_geo_canada.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
-
-
