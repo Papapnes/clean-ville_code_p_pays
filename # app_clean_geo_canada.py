@@ -281,6 +281,36 @@ def apply_full_cleaning_pipeline(df, col_ville, col_prov, col_cp, col_pays):
 
     return out
 
+# stat
+def compute_stats(before: pd.Series, after: pd.Series) -> dict:
+    """
+    Statistiques simples avant/après.
+    - modified: nb de lignes où la valeur change (en comparant en string trim)
+    - pct_modified: % modifié
+    - null_before / null_after: nb de valeurs vides
+    """
+    b = before.fillna("").astype(str).str.strip()
+    a = after.fillna("").astype(str).str.strip()
+
+    modified = (b != a).sum()
+    total = len(before)
+    pct = (modified / total * 100) if total else 0.0
+
+    null_before = before.isna().sum() + (before.fillna("").astype(str).str.strip().eq("")).sum()
+    null_after  = after.isna().sum()  + (after.fillna("").astype(str).str.strip().eq("")).sum()
+
+    # éviter double comptage des vides (NaN + "")
+    # on recalcule proprement: vide = NaN OU string vide
+    null_before = before.apply(lambda x: pd.isna(x) or str(x).strip() == "").sum()
+    null_after  = after.apply(lambda x: pd.isna(x) or str(x).strip() == "").sum()
+
+    return {
+        "total": total,
+        "modified": int(modified),
+        "pct_modified": float(pct),
+        "null_before": int(null_before),
+        "null_after": int(null_after),
+    }
 
 # ----------------------------
 # App flow
@@ -351,4 +381,5 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
             file_name="cleaned_geo_canada.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+
 
