@@ -2,10 +2,15 @@
 # Streamlit app — Nettoyage: Ville / Région-Province / Code postal / Pays + Statistiques
 
 import re
+from html import escape
+from zipfile import ZipFile, BadZipFile
 import unicodedata
 import pandas as pd
 import streamlit as st
 from io import BytesIO, StringIO
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_EXCEL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
 
 
 # ----------------------------
@@ -41,8 +46,19 @@ Importez un CSV/XLSX, nettoyez <b>Ville</b>, <b>Région/Province</b>, <b>Code po
 # ----------------------------
 def read_any(uploaded_file) -> pd.DataFrame:
     name = uploaded_file.name.lower()
+    if uploaded_file.size > MAX_UPLOAD_BYTES:
+        raise ValueError("Fichier supérieur à 10 Mo.")
+    if not name.endswith((".csv", ".xlsx")):
+        raise ValueError("Format de fichier non pris en charge.")
 
-    if name.endswith((".xlsx", ".xls")):
+    if name.endswith(".xlsx"):
+        uploaded_file.seek(0)
+        try:
+            with ZipFile(uploaded_file) as archive:
+                if sum(item.file_size for item in archive.infolist()) > MAX_EXCEL_UNCOMPRESSED_BYTES:
+                    raise ValueError("Fichier Excel décompressé supérieur à 50 Mo.")
+        except BadZipFile as exc:
+            raise ValueError("Fichier Excel invalide.") from exc
         uploaded_file.seek(0)
         return pd.read_excel(uploaded_file)
 
@@ -330,7 +346,7 @@ except Exception as e:
     st.stop()
 
 cols = list(df.columns)
-st.markdown("Colonnes détectées : " + " ".join([f'<span class="badge">{c}</span>' for c in cols]), unsafe_allow_html=True)
+st.markdown("Colonnes détectées : " + " ".join([f'<span class="badge">{escape(str(c))}</span>' for c in cols]), unsafe_allow_html=True)
 
 st.subheader("1) Choisir les colonnes")
 c1, c2 = st.columns(2)
@@ -432,3 +448,4 @@ if st.button("🚀 Lancer le nettoyage", type="primary"):
             file_name="cleaned_geo_canada.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+
